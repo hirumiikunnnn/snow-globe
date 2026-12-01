@@ -1,0 +1,4 @@
+screenshot*.png
+.vibe-preflight/
+.playwright-mcp/
+floorplan/
