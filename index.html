@@ -7,7 +7,7 @@
 <title>Snow Globe</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Poppins:wght@300&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
   body { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
@@ -16,18 +16,12 @@
   .title, .hint { position: fixed; left: 0; right: 0; text-align: center; pointer-events: none; color: #f6e7d2; }
   .title {
     top: calc(env(safe-area-inset-top) + clamp(18px, 5vh, 48px));
-    font: italic 400 clamp(26px, 4.2vw, 44px)/1 'Instrument Serif', Georgia, serif;
-    letter-spacing: .01em; opacity: .9;
-    text-shadow: 0 0 24px rgba(255, 180, 107, .35);
-  }
-  .title small {
-    display: block; margin-top: .55em;
-    font: 300 clamp(10px, 1.1vw, 12px)/1 'Poppins', system-ui, sans-serif;
-    letter-spacing: .32em; text-transform: uppercase; opacity: .45;
+    font: italic 400 clamp(32px, 5vw, 54px)/1 'IM Fell English', Georgia, serif;
+    color: #efdcc0; opacity: .92;
   }
   .hint {
     bottom: calc(env(safe-area-inset-bottom) + clamp(16px, 4vh, 40px));
-    font: 300 12px/1.4 'Poppins', system-ui, sans-serif; letter-spacing: .14em;
+    font: 400 15px/1.4 'IM Fell English', Georgia, serif; letter-spacing: .02em;
     padding: 0 20px;
     opacity: .5;
   }
@@ -53,10 +47,10 @@
 </script>
 </head>
 <body>
-<div class="title animate__animated animate__fadeIn animate__slow">Let it snow<small>a little winter, kept in glass</small></div>
+<div class="title animate__animated animate__fadeIn animate__slow">Let it snow</div>
 <div class="hint animate__animated animate__fadeIn animate__slow animate__delay-1s">
   <span class="desk">Click or press <kbd>Space</kbd> to shake · drag to look around</span>
-  <span class="touch">Tap or shake your phone · drag to look around</span>
+  <span class="touch">Tap to shake<span class="motion" hidden>, or shake your phone</span> · drag to look around</span>
 </div>
 <script type="module">
 import * as THREE from 'three';
@@ -83,7 +77,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.domElement.setAttribute('role', 'img');
-renderer.domElement.setAttribute('aria-label', 'A snow globe with a street lamp, two small figures, a Christmas tree and a snowman. Click or press Space to shake it.');
+renderer.domElement.setAttribute('aria-label', 'A snow globe with a street lamp, two small figures waving, a Christmas tree with gifts, a snowman, a log cabin, a bench, a fence and string lights. Click or press Space to shake it.');
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -147,10 +141,11 @@ const moon = new THREE.DirectionalLight(0xbfd0ff, 0.3);
 moon.position.set(2, 3, 2.5);
 scene.add(moon);
 // warm low spot from the viewer's side: lights the wooden base and gold rings, not the scene inside
-const baseSpot = new THREE.SpotLight(0xffcf9a, 30, 0, 0.26, 1, 2);
-baseSpot.position.set(0, -0.35, 4.6);
+// Rides with the camera (any screen size, any orbit angle); intensity scales with distance² so brightness stays constant.
+const baseSpot = new THREE.SpotLight(0xffcf9a, 30, 0, 0.3, 1, 2);
+baseSpot.position.set(0, -0.6, 0);
 baseSpot.target.position.set(0, -0.85, 0);
-scene.add(baseSpot, baseSpot.target);
+camera.add(baseSpot); scene.add(camera, baseSpot.target);
 
 // ---------- globe group (rotates) ----------
 const globe = new THREE.Group();
@@ -265,36 +260,61 @@ const ORNAMENTS = [];
 }
 
 // ---------- chibi figures ----------
+// Arms hang from shoulder pivots and the head from a neck pivot, so they can wave and tilt.
+const FIGS = [];
 function chibi(beanie, coat) {
   const g = new THREE.Group();
   const flat = { flatShading: true };
   const coatM = std(coat, { roughness: 0.8, ...flat });
+  const mittenM = std(beanie, { roughness: 0.9, ...flat });
   const body = mesh(new THREE.CylinderGeometry(0.042, 0.068, 0.11, 10), coatM); body.position.y = 0.085;
   const hem = mesh(new THREE.SphereGeometry(0.068, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), coatM); hem.position.y = 0.032; hem.scale.y = 0.3;
   const legM = std(0x2b2b33, flat);
+  const arms = {};
   for (const s of [-1, 1]) {
     const leg = mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.04, 8), legM); leg.position.set(s * 0.024, 0.02, 0);
-    const arm = mesh(new THREE.CapsuleGeometry(0.015, 0.05, 4, 8), coatM); arm.position.set(s * 0.055, 0.09, 0.005); arm.rotation.z = s * 0.45;
-    g.add(leg, arm);
+    const shoulder = new THREE.Group(); shoulder.position.set(s * 0.046, 0.128, 0.004);
+    const arm = mesh(new THREE.CapsuleGeometry(0.015, 0.045, 4, 8), coatM); arm.position.y = -0.033;
+    const mitt = mesh(new THREE.SphereGeometry(0.017, 8, 6), mittenM); mitt.position.y = -0.068;
+    shoulder.add(arm, mitt); shoulder.rotation.z = s * 0.35;
+    arms[s] = shoulder;
+    g.add(leg, shoulder);
   }
-  const head = mesh(new THREE.SphereGeometry(0.068, 14, 10), std(0xf2c9a0, { roughness: 0.6, ...flat })); head.position.y = 0.2;
+  const head = new THREE.Group(); head.position.y = 0.14;
+  const face = mesh(new THREE.SphereGeometry(0.068, 14, 10), std(0xf2c9a0, { roughness: 0.6, ...flat })); face.position.y = 0.06;
   const beanieM = std(beanie, { roughness: 0.9, ...flat });
-  const hat = mesh(new THREE.SphereGeometry(0.071, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), beanieM); hat.position.y = 0.212;
-  const cuff = mesh(new THREE.TorusGeometry(0.068, 0.012, 6, 16), beanieM); cuff.rotation.x = Math.PI / 2; cuff.position.y = 0.214;
-  const pom = mesh(new THREE.SphereGeometry(0.02, 8, 6), std(0xffffff, flat)); pom.position.y = 0.288;
+  const hat = mesh(new THREE.SphereGeometry(0.071, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), beanieM); hat.position.y = 0.072;
+  const cuff = mesh(new THREE.TorusGeometry(0.068, 0.012, 6, 16), beanieM); cuff.rotation.x = Math.PI / 2; cuff.position.y = 0.074;
+  const pom = mesh(new THREE.SphereGeometry(0.02, 8, 6), std(0xffffff, flat)); pom.position.y = 0.148;
   const eyeM = std(0x111111, { roughness: 0.3 });
   for (const s of [-1, 1]) {
-    const eye = mesh(new THREE.SphereGeometry(0.0075, 8, 6), eyeM, { cast: false }); eye.position.set(s * 0.024, 0.195, 0.064);
-    const blush = mesh(new THREE.SphereGeometry(0.009, 8, 6), std(0xff9c9c), { cast: false }); blush.position.set(s * 0.04, 0.178, 0.056); blush.scale.z = 0.3;
-    g.add(eye, blush);
+    const eye = mesh(new THREE.SphereGeometry(0.0075, 8, 6), eyeM, { cast: false }); eye.position.set(s * 0.024, 0.055, 0.064);
+    const blush = mesh(new THREE.SphereGeometry(0.009, 8, 6), std(0xff9c9c), { cast: false }); blush.position.set(s * 0.04, 0.038, 0.056); blush.scale.z = 0.3;
+    head.add(eye, blush);
   }
-  g.add(body, hem, head, hat, cuff, pom);
-  return g;
+  const scarf = mesh(new THREE.TorusGeometry(0.038, 0.012, 6, 14), std(0xf5efe6, { roughness: 1, ...flat })); scarf.rotation.x = Math.PI / 2; scarf.position.y = 0.138;
+  head.add(face, hat, cuff, pom);
+  g.add(body, hem, head, scarf);
+  return { g, head, arms };
 }
 {
-  const a = chibi(0x2f6fe0, 0xf3c22b); a.position.set(-0.04, groundTop(-0.04, 0.32) - 0.004, 0.32); a.rotation.set(0, 0.15, 0.06);
-  const b = chibi(0xf27aa6, 0x1fa39a); b.position.set(0.11, groundTop(0.11, 0.32) - 0.004, 0.32); b.rotation.set(0, -0.15, -0.06);
-  globe.add(a, b);
+  const a = chibi(0x2f6fe0, 0xf3c22b); a.g.position.set(-0.04, groundTop(-0.04, 0.32) - 0.004, 0.32); a.g.rotation.set(0, 0.15, 0.04);
+  const b = chibi(0xf27aa6, 0x1fa39a); b.g.position.set(0.11, groundTop(0.11, 0.32) - 0.004, 0.32); b.g.rotation.set(0, -0.15, -0.04);
+  FIGS.push({ ...a, side: -1, phase: 0, y0: a.g.position.y }, { ...b, side: 1, phase: 3.5, y0: b.g.position.y }); // each waves its outer arm
+  globe.add(a.g, b.g);
+}
+function animateFigures(t) {
+  const PERIOD = 7, WAVE = 2.4;
+  for (const f of FIGS) {
+    const c = (t + f.phase) % PERIOD;
+    const e = c < WAVE ? Math.sin(c / WAVE * Math.PI) : 0;     // 0 → 1 → 0 over one wave
+    const up = Math.min(1, e * 1.8);
+    const wiggle = Math.sin(t * (reduced ? 6 : 13)) * 0.38 * up;
+    f.arms[f.side].rotation.z = f.side * (0.35 + 2.25 * up) + wiggle;
+    f.arms[-f.side].rotation.z = -f.side * (0.35 + Math.sin(t * 1.6 + f.phase) * 0.05);
+    f.head.rotation.z = Math.sin(t * 1.2 + f.phase) * 0.06 - f.side * 0.14 * up;
+    f.g.position.y = f.y0 + (reduced ? 0 : Math.abs(Math.sin(t * 1.9 + f.phase)) * 0.003 + 0.01 * up * up);
+  }
 }
 
 // ---------- Christmas tree ----------
@@ -352,8 +372,174 @@ const STAR_GLOW = [];
   const red = std(0xc62828, { roughness: 0.9 });
   const scarf = mesh(new THREE.TorusGeometry(0.038, 0.011, 8, 20), red); scarf.rotation.x = Math.PI / 2; scarf.position.y = 0.215;
   const tail = mesh(new THREE.BoxGeometry(0.018, 0.06, 0.008), red); tail.position.set(0.022, 0.19, 0.036); tail.rotation.z = 0.25;
-  s.add(b1, b2, b3, nose, scarf, tail);
+  const hatM = std(0x1b1b1f, { roughness: 0.5 });
+  const brim = mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.006, 20), hatM); brim.position.y = 0.282;
+  const crown = mesh(new THREE.CylinderGeometry(0.027, 0.029, 0.045, 20), hatM); crown.position.y = 0.306;
+  const band2 = mesh(new THREE.CylinderGeometry(0.0295, 0.0295, 0.009, 20), std(0xc62828)); band2.position.y = 0.29;
+  const arms2 = std(0x5a3a22, { roughness: 0.9 });
+  for (const sx of [-1, 1]) {
+    const stick = mesh(new THREE.CylinderGeometry(0.003, 0.004, 0.09, 5), arms2);
+    stick.position.set(sx * 0.085, 0.19, 0); stick.rotation.z = sx * -1.0; s.add(stick);
+  }
+  s.add(b1, b2, b3, nose, scarf, tail, brim, crown, band2);
   globe.add(s);
+}
+
+
+// ---------- extra props ----------
+const BULBS = [];
+const SMOKE = [];
+const SMOKE_ORIGIN = new THREE.Vector3();
+{
+  const place = (obj, x, z, sink = 0.004) => { obj.position.set(x, groundTop(x, z) - sink, z); globe.add(obj); return obj; };
+  const snowM = std(0xf7f6f2, { roughness: 0.95 });
+
+  // log cabin with a lit window and a smoking chimney
+  {
+    const c = new THREE.Group();
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+    const g2 = cv.getContext('2d');
+    for (let i = 0; i < 8; i++) {
+      const y = i * 16, grd = g2.createLinearGradient(0, y, 0, y + 16);
+      grd.addColorStop(0, '#8a5a34'); grd.addColorStop(.5, '#a8713f'); grd.addColorStop(1, '#5e3a1f');
+      g2.fillStyle = grd; g2.fillRect(0, y, 128, 16);
+    }
+    const logTex = new THREE.CanvasTexture(cv); logTex.colorSpace = THREE.SRGBColorSpace;
+    const logM = std(0xffffff, { map: logTex, roughness: 0.85 });
+    const W = 0.22, D = 0.16, H = 0.13;
+    const walls = mesh(new THREE.BoxGeometry(W, H, D), logM, { receive: true }); walls.position.y = H / 2;
+    const tri = new THREE.Shape(); tri.moveTo(-W / 2 - 0.02, 0); tri.lineTo(W / 2 + 0.02, 0); tri.lineTo(0, 0.09); tri.closePath();
+    const roofGeo = new THREE.ExtrudeGeometry(tri, { depth: D + 0.04, bevelEnabled: false }); roofGeo.translate(0, 0, -(D + 0.04) / 2);
+    const roof = mesh(roofGeo, std(0x6b3b2a, { roughness: 0.8 })); roof.position.y = H;
+    const roofSnow = mesh(roofGeo, snowM); roofSnow.position.y = H + 0.012; roofSnow.scale.set(0.96, 0.9, 1.02);
+    const chim = mesh(new THREE.BoxGeometry(0.03, 0.08, 0.03), std(0x7d4a3a, { roughness: 0.9 })); chim.position.set(0.055, H + 0.07, -0.02);
+    const chimCap = mesh(new THREE.BoxGeometry(0.036, 0.01, 0.036), snowM); chimCap.position.set(0.055, H + 0.113, -0.02);
+    const winM = new THREE.MeshStandardMaterial({ color: 0xffd08a, emissive: 0xffa94d, emissiveIntensity: 3 });
+    const win = mesh(new THREE.PlaneGeometry(0.045, 0.04), winM, { cast: false }); win.position.set(0.05, 0.07, D / 2 + 0.001);
+    const frameM = std(0x3b2414);
+    const mull1 = mesh(new THREE.BoxGeometry(0.004, 0.044, 0.004), frameM, { cast: false }); mull1.position.set(0.05, 0.07, D / 2 + 0.003);
+    const mull2 = mesh(new THREE.BoxGeometry(0.049, 0.004, 0.004), frameM, { cast: false }); mull2.position.set(0.05, 0.07, D / 2 + 0.003);
+    const door = mesh(new THREE.BoxGeometry(0.04, 0.075, 0.006), std(0x4a2c18), { cast: false }); door.position.set(-0.05, 0.0375, D / 2 + 0.002);
+    const knob = mesh(new THREE.SphereGeometry(0.004, 6, 4), std(0xd8a93e, { metalness: 1, roughness: 0.3 }), { cast: false }); knob.position.set(-0.038, 0.037, D / 2 + 0.006);
+    const wreath = mesh(new THREE.TorusGeometry(0.009, 0.004, 6, 12), std(0x1f6b3a), { cast: false }); wreath.position.set(-0.05, 0.06, D / 2 + 0.006);
+    c.add(walls, roof, roofSnow, chim, chimCap, win, mull1, mull2, door, knob, wreath);
+    const glow = new THREE.PointLight(0xffa94d, 0.25, 0.5, 2); glow.position.set(0.05, 0.07, D / 2 + 0.05); c.add(glow);
+    c.rotation.y = -0.15;
+    place(c, 0.06, -0.55, 0.01);
+    c.updateMatrixWorld(true);
+    SMOKE_ORIGIN.set(0.055, H + 0.12, -0.02); c.localToWorld(SMOKE_ORIGIN); globe.worldToLocal(SMOKE_ORIGIN);
+    // soft round puffs (radial-gradient sprites), not hard spheres
+    const pc = document.createElement('canvas'); pc.width = pc.height = 64;
+    const pg = pc.getContext('2d'), grd = pg.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.5, 'rgba(255,255,255,.35)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+    pg.fillStyle = grd; pg.fillRect(0, 0, 64, 64);
+    const puffTex = new THREE.CanvasTexture(pc);
+    for (let i = 0; i < 12; i++) {
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xc9c4bc, transparent: true, depthWrite: false, opacity: 0 }));
+      m.userData.offset = i / 12; SMOKE.push(m); globe.add(m);
+    }
+  }
+
+  // gifts under the tree
+  const gift = (w, h, box, ribbon, x, z, ry) => {
+    const g = new THREE.Group();
+    const b = mesh(new THREE.BoxGeometry(w, h, w), std(box, { roughness: 0.6 })); b.position.y = h / 2;
+    const rM = std(ribbon, { roughness: 0.4, metalness: 0.3 });
+    const r1 = mesh(new THREE.BoxGeometry(w + 0.002, h + 0.002, w * 0.18), rM, { cast: false }); r1.position.y = h / 2;
+    const r2 = mesh(new THREE.BoxGeometry(w * 0.18, h + 0.002, w + 0.002), rM, { cast: false }); r2.position.y = h / 2;
+    g.add(b, r1, r2);
+    for (const sx of [-1, 1]) {
+      const bow = mesh(new THREE.TorusGeometry(w * 0.16, w * 0.05, 6, 10), rM, { cast: false });
+      bow.position.set(sx * w * 0.14, h + w * 0.1, 0); bow.rotation.set(0, Math.PI / 2, sx * 0.6); g.add(bow);
+    }
+    g.rotation.y = ry; place(g, x, z);
+  };
+  gift(0.05, 0.04, 0xc62828, 0xf2d16b, 0.27, 0.02, 0.4);
+  gift(0.04, 0.05, 0x2e7dff, 0xf5f5f5, 0.48, 0.05, -0.3);
+  gift(0.035, 0.03, 0xf5f0e6, 0xc62828, 0.36, 0.08, 0.9);
+  gift(0.045, 0.035, 0x1fa39a, 0xd8a93e, 0.58, -0.08, 0.2);
+
+  // bench by the lamp
+  {
+    const b = new THREE.Group();
+    const wood = std(0x7a4a28, { roughness: 0.8 }), iron = std(0x2b2d33, { metalness: 0.85, roughness: 0.35 });
+    for (let i = 0; i < 3; i++) { const sl = mesh(new THREE.BoxGeometry(0.17, 0.006, 0.014), wood); sl.position.set(0, 0.05, -0.018 + i * 0.018); b.add(sl); }
+    for (let i = 0; i < 2; i++) { const bk = mesh(new THREE.BoxGeometry(0.17, 0.012, 0.005), wood); bk.position.set(0, 0.075 + i * 0.02, -0.032); bk.rotation.x = -0.15; b.add(bk); }
+    for (const sx of [-1, 1]) {
+      const leg = mesh(new THREE.BoxGeometry(0.006, 0.05, 0.05), iron); leg.position.set(sx * 0.07, 0.025, -0.005); b.add(leg);
+      const back = mesh(new THREE.BoxGeometry(0.006, 0.06, 0.006), iron); back.position.set(sx * 0.07, 0.08, -0.033); b.add(back);
+    }
+    const cap = mesh(new THREE.BoxGeometry(0.15, 0.008, 0.04), snowM, { cast: false }); cap.position.y = 0.057; cap.scale.z = 0.8; b.add(cap);
+    b.rotation.y = 0.55; place(b, -0.42, 0.3);
+  }
+
+  // footprints from the bench to the pair
+  {
+    const fpM = new THREE.MeshStandardMaterial({ color: 0xd9d6cf, roughness: 1 });
+    const fpG = new THREE.CircleGeometry(0.009, 10);
+    for (let i = 0; i < 9; i++) {
+      const k = i / 8, x = THREE.MathUtils.lerp(-0.34, -0.09, k) + (i % 2 ? 0.012 : -0.012), z = THREE.MathUtils.lerp(0.36, 0.38, k) + (i % 2 ? 0.01 : -0.01);
+      const f = new THREE.Mesh(fpG, fpM); f.rotation.x = -Math.PI / 2; f.scale.set(0.8, 1.5, 1); f.rotation.z = Math.PI / 2;
+      f.position.set(x, groundTop(x, z) + 0.002, z); globe.add(f);
+    }
+  }
+
+  // picket fence along the back-left
+  {
+    const fM = std(0xe9e1d3, { roughness: 0.8 });
+    const R2 = 0.7, a0 = THREE.MathUtils.degToRad(195), a1 = THREE.MathUtils.degToRad(245), N = 11;
+    for (let i = 0; i < N; i++) {
+      const a = a0 + (a1 - a0) * i / (N - 1), x = Math.cos(a) * R2, z = Math.sin(a) * R2;
+      const post = mesh(new THREE.BoxGeometry(0.012, 0.075, 0.008), fM); post.position.y = 0.035;
+      const tip = mesh(new THREE.ConeGeometry(0.0085, 0.012, 4), fM); tip.position.y = 0.078; tip.rotation.y = Math.PI / 4;
+      const p = new THREE.Group(); p.add(post, tip); p.rotation.y = -a + Math.PI / 2; place(p, x, z, 0.01);
+    }
+    for (const h of [0.025, 0.055]) {
+      const pts = [];
+      for (let i = 0; i <= 20; i++) { const a = a0 + (a1 - a0) * i / 20, x = Math.cos(a) * R2, z = Math.sin(a) * R2; pts.push(new THREE.Vector3(x, groundTop(x, z) - 0.01 + h, z)); }
+      globe.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.004, 5), fM));
+    }
+  }
+
+  // snowy pines
+  const pine = (x, z, s) => {
+    const g = new THREE.Group();
+    const green = std(0x173f2a, { roughness: 0.9, flatShading: true });
+    const trunk = mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.04, 6), std(0x4a3020)); trunk.position.y = 0.02; g.add(trunk);
+    [[0.1, 0.13, 0.1], [0.08, 0.12, 0.18], [0.055, 0.1, 0.25]].forEach(([r, h, y]) => {
+      const c = mesh(new THREE.ConeGeometry(r, h, 7), green); c.position.y = y; g.add(c);
+      const cap = mesh(new THREE.ConeGeometry(r * 0.62, h * 0.42, 7), snowM); cap.position.y = y + h * 0.3; g.add(cap);
+    });
+    g.scale.setScalar(s); place(g, x, z);
+  };
+  pine(0.52, -0.46, 1.1);
+  pine(0.66, 0.22, 0.85);
+  pine(-0.62, -0.18, 0.75);
+
+  // string of warm lights: lamp post → tree
+  {
+    const a = new THREE.Vector3(-0.48, groundTop(-0.48, 0) + 0.7, 0.012);
+    const b = new THREE.Vector3(0.4, groundTop(0.4, -0.16) + 0.27, -0.16);
+    const mid = a.clone().lerp(b, 0.5); mid.y -= 0.12;
+    const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+    globe.add(mesh(new THREE.TubeGeometry(curve, 48, 0.0018, 4), std(0x202020), { cast: false }));
+    const cols = [0xffb347, 0xff5a4e, 0x7fd36b, 0x6fb1ff, 0xffe27a];
+    const bulbG = new THREE.SphereGeometry(0.0065, 8, 6);
+    for (let i = 1; i < 16; i++) {
+      const c = cols[i % cols.length];
+      const m = new THREE.Mesh(bulbG, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 2.5 }));
+      m.position.copy(curve.getPoint(i / 16)); m.position.y -= 0.006; globe.add(m); BULBS.push(m.material);
+    }
+  }
+}
+function animateProps(t) {
+  BULBS.forEach((m, i) => { m.emissiveIntensity = 1.2 + 1.8 * (0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.7)); });
+  for (const m of SMOKE) {
+    const k = (t * 0.12 + m.userData.offset) % 1; // 0 → 1 rise cycle
+    m.position.set(SMOKE_ORIGIN.x + Math.sin(k * 6 + m.userData.offset * 9) * 0.02 + k * 0.05, SMOKE_ORIGIN.y + k * 0.22, SMOKE_ORIGIN.z);
+    m.scale.setScalar(0.03 + k * 0.07);
+    m.material.opacity = Math.sin(k * Math.PI) * 0.22;
+  }
 }
 
 // ---------- glass ----------
@@ -513,17 +699,24 @@ renderer.domElement.addEventListener('pointerup', e => {
   down = null;
 });
 addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) shake(); } });
-let lastMotionShake = 0, motionAsked = false;
+// Phone shake is a bonus: tap always works. Shake detection uses jerk (sample-to-sample change),
+// which behaves the same whether a device reports gravity or not.
+let lastMotionShake = 0, motionAsked = false, prevA = null, motionSeen = false;
 function onMotion(e) {
-  const a = e.accelerationIncludingGravity; if (!a) return;
-  const g = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
-  if (Math.abs(g - 9.81) > 9 && performance.now() - lastMotionShake > 1200) { lastMotionShake = performance.now(); shake(); }
+  const a = e.accelerationIncludingGravity && e.accelerationIncludingGravity.x != null ? e.accelerationIncludingGravity : e.acceleration;
+  if (!a || a.x == null) return;
+  if (!motionSeen) { motionSeen = true; document.querySelector('.touch .motion').hidden = false; }
+  if (prevA) {
+    const jerk = Math.abs(a.x - prevA.x) + Math.abs(a.y - prevA.y) + Math.abs(a.z - prevA.z);
+    if (jerk > 22 && performance.now() - lastMotionShake > 1200) { lastMotionShake = performance.now(); shake(); }
+  }
+  prevA = { x: a.x, y: a.y, z: a.z };
 }
-if (mobile && 'DeviceMotionEvent' in window) {
-  if (typeof DeviceMotionEvent.requestPermission === 'function') {
+if (mobile && window.isSecureContext && 'DeviceMotionEvent' in window) {
+  if (typeof DeviceMotionEvent.requestPermission === 'function') { // iOS: needs a tap first
     renderer.domElement.addEventListener('pointerup', () => {
       if (motionAsked) return; motionAsked = true;
-      DeviceMotionEvent.requestPermission().then(s => { if (s === 'granted') addEventListener('devicemotion', onMotion); }).catch(() => {});
+      DeviceMotionEvent.requestPermission().then(st => { if (st === 'granted') addEventListener('devicemotion', onMotion); }).catch(() => {});
     });
   } else addEventListener('devicemotion', onMotion);
 }
@@ -534,6 +727,9 @@ const INTRO = 1.8;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   if (!dragging && performance.now() > resumeAt) globe.rotation.y += dt * Math.PI * 2 / TURN_SECONDS;
+  animateFigures(t);
+  baseSpot.intensity = 1.4 * camera.position.distanceToSquared(baseSpot.target.position);
+  animateProps(t);
   STAR_GLOW[0].rotation.y = Math.sin(t * 0.8) * 0.4;
   STAR_GLOW[0].material.emissiveIntensity = 8 + Math.sin(t * 2.1) * 1.2;
   ORNAMENTS.forEach((m, i) => { m.emissiveIntensity = 0.35 + 0.6 * Math.max(0, Math.sin(t * 1.7 + i * 2.39)); });
